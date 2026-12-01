@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+
+<html lang="tr">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Sevgi Boyama 💗</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{
+
+ margin:0;padding:18px 12px 30px;
+
+ text-align:center;font-family:Arial,sans-serif;
+
+ background:#ffdce7;color:#633b59;
+
+}
+
+h1{color:#d94f89;font-size:28px}
+
+p{font-size:14px}
+
+.board{
+
+ max-width:500px;margin:auto;background:white;
+
+ padding:6px;border-radius:18px;
+
+ box-shadow:0 5px 18px #bd789a35;
+
+}
+
+canvas{width:100%;height:auto;display:block;touch-action:manipulation}
+
+.colors{
+
+ display:flex;flex-wrap:wrap;justify-content:center;
+
+ gap:11px;margin:20px auto;max-width:400px;
+
+}
+
+.color{
+
+ width:40px;height:40px;border-radius:50%;
+
+ border:3px solid white;box-shadow:0 2px 5px #aaa;
+
+}
+
+.color.active{outline:3px solid #633b59}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>💗 Sevgi Boyama 💗</h1>
+
+<p>Bir renk seç ve karakteri boya!</p>
+
+<div class="board">
+
+ <canvas id="picture"></canvas>
+
+</div>
+
+<h3>🎨 Renklerini Seç</h3>
+
+<div class="colors" id="colors"></div>
+
+<script>
+
+const img=new Image();
+
+img.src="sevgi.jpeg";
+
+const canvas=document.getElementById("picture");
+
+const ctx=canvas.getContext("2d",{willReadFrequently:true});
+
+let selected="#55b8ed";
+
+let original=null;
+
+let busy=false;
+
+const palette=[
+
+"#ff5252","#ff9800","#ffeb3b",
+
+"#8bc34a","#00bfa5","#55b8ed",
+
+"#536dfe","#b388ff","#ff80ab",
+
+"#795548","#ffffff","#333333",
+
+"#f48fb1","#40c4ff","#c6ff00"
+
+];
+
+palette.forEach((c,i)=>{
+
+ const b=document.createElement("button");
+
+ b.className="color"+(i===5?" active":"");
+
+ b.style.background=c;
+
+ b.onclick=()=>{
+
+  selected=c;
+
+  document.querySelectorAll(".color")
+
+   .forEach(x=>x.classList.remove("active"));
+
+  b.classList.add("active");
+
+ };
+
+ document.getElementById("colors").appendChild(b);
+
+});
+
+img.onload=()=>{
+
+ canvas.width=img.naturalWidth;
+
+ canvas.height=img.naturalHeight;
+
+ ctx.drawImage(img,0,0);
+
+ original=ctx.getImageData(0,0,canvas.width,canvas.height);
+
+};
+
+function insideCharacter(x,y){
+
+ // Yalnızca karakterin bulunduğu alanda boya.
+
+ const points=[
+
+  [590,540],[850,525],[1035,570],
+
+  [1070,820],[1010,1050],[960,1200],
+
+  [930,1325],[620,1325],[600,1100],
+
+  [600,850]
+
+ ];
+
+ let inside=false;
+
+ for(let i=0,j=points.length-1;i<points.length;j=i++){
+
+  const a=points[i],b=points[j];
+
+  if(((a[1]>y)!==(b[1]>y)) &&
+
+   x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])
+
+   inside=!inside;
+
+ }
+
+ return inside;
+
+}
+
+function fillArea(x,y){
+
+ if(!original||busy)return;
+
+ if(!insideCharacter(x,y))return;
+
+ busy=true;
+
+ const w=canvas.width,h=canvas.height;
+
+ const data=original.data;
+
+ const start=(y*w+x)*4;
+
+ const sr=data[start];
+
+ const sg=data[start+1];
+
+ const sb=data[start+2];
+
+ // Siyah çizgileri boyama.
+
+ if(sr<65&&sg<65&&sb<65){
+
+  busy=false;return;
+
+ }
+
+ const hex=selected.slice(1);
+
+ const rgb=[
+
+  parseInt(hex.slice(0,2),16),
+
+  parseInt(hex.slice(2,4),16),
+
+  parseInt(hex.slice(4,6),16)
+
+ ];
+
+ const output=new ImageData(
+
+  new Uint8ClampedArray(data),w,h
+
+ );
+
+ const pixels=output.data;
+
+ const visited=new Uint8Array(w*h);
+
+ const stack=[y*w+x];
+
+ const tolerance=32;
+
+ while(stack.length){
+
+  const p=stack.pop();
+
+  if(visited[p])continue;
+
+  visited[p]=1;
+
+  const px=p%w;
+
+  const py=Math.floor(p/w);
+
+  if(!insideCharacter(px,py))continue;
+
+  const i=p*4;
+
+  const r=data[i],g=data[i+1],b=data[i+2];
+
+  if(r<65&&g<65&&b<65)continue;
+
+  if(Math.abs(r-sr)>tolerance||
+
+     Math.abs(g-sg)>tolerance||
+
+     Math.abs(b-sb)>tolerance)continue;
+
+  pixels[i]=rgb[0];
+
+  pixels[i+1]=rgb[1];
+
+  pixels[i+2]=rgb[2];
+
+  pixels[i+3]=255;
+
+  if(px>0)stack.push(p-1);
+
+  if(px<w-1)stack.push(p+1);
+
+  if(py>0)stack.push(p-w);
+
+  if(py<h-1)stack.push(p+w);
+
+ }
+
+ ctx.putImageData(output,0,0);
+
+ busy=false;
+
+}
+
+canvas.addEventListener("click",e=>{
+
+ const r=canvas.getBoundingClientRect();
+
+ const x=Math.floor((e.clientX-r.left)*canvas.width/r.width);
+
+ const y=Math.floor((e.clientY-r.top)*canvas.height/r.height);
+
+ fillArea(x,y);
+
+});
+
+</script>
+
+</body>
+
+</html>
