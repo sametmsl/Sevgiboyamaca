@@ -1,3 +1,5 @@
+
+
 <!DOCTYPE html>
 
 <html lang="tr">
@@ -16,47 +18,87 @@
 
 body{
 
- margin:0;padding:18px 12px 30px;
+ margin:0;
 
- text-align:center;font-family:Arial,sans-serif;
+ padding:18px 12px 30px;
 
- background:#ffdce7;color:#633b59;
+ text-align:center;
+
+ font-family:Arial,sans-serif;
+
+ background:#ffdce7;
+
+ color:#633b59;
 
 }
 
 h1{color:#d94f89;font-size:28px}
 
-p{font-size:14px}
+p{font-size:15px}
 
 .board{
 
- max-width:500px;margin:auto;background:white;
+ max-width:500px;
 
- padding:6px;border-radius:18px;
+ margin:auto;
+
+ background:white;
+
+ padding:5px;
+
+ border-radius:18px;
 
  box-shadow:0 5px 18px #bd789a35;
 
 }
 
-canvas{width:100%;height:auto;display:block;touch-action:manipulation}
+canvas{
+
+ display:block;
+
+ width:100%;
+
+ height:auto;
+
+ touch-action:manipulation;
+
+}
 
 .colors{
 
- display:flex;flex-wrap:wrap;justify-content:center;
+ display:flex;
 
- gap:11px;margin:20px auto;max-width:400px;
+ flex-wrap:wrap;
+
+ justify-content:center;
+
+ gap:11px;
+
+ margin:20px auto;
+
+ max-width:400px;
 
 }
 
 .color{
 
- width:40px;height:40px;border-radius:50%;
+ width:40px;
 
- border:3px solid white;box-shadow:0 2px 5px #aaa;
+ height:40px;
+
+ border-radius:50%;
+
+ border:3px solid white;
+
+ box-shadow:0 2px 5px #aaa;
 
 }
 
-.color.active{outline:3px solid #633b59}
+.color.active{
+
+ outline:3px solid #633b59;
+
+}
 
 </style>
 
@@ -66,7 +108,7 @@ canvas{width:100%;height:auto;display:block;touch-action:manipulation}
 
 <h1>💗 Sevgi Boyama 💗</h1>
 
-<p>Bir renk seç ve karakteri boya!</p>
+<p>Bir renk seç ve istediğin yere dokun!</p>
 
 <div class="board">
 
@@ -74,7 +116,7 @@ canvas{width:100%;height:auto;display:block;touch-action:manipulation}
 
 </div>
 
-<h3>🎨 Renklerini Seç</h3>
+<h3>🎨 Renk Paleti</h3>
 
 <div class="colors" id="colors"></div>
 
@@ -86,25 +128,59 @@ img.src="sevgi.PNG";
 
 const canvas=document.getElementById("picture");
 
-const ctx=canvas.getContext("2d",{willReadFrequently:true});
+const ctx=canvas.getContext("2d",{
 
-let selected="#55b8ed";
+ willReadFrequently:true
+
+});
 
 let original=null;
 
-let busy=false;
+let painted=null;
+
+let outside=null;
+
+let selected="#ff80ab";
+
+let ready=false;
 
 const palette=[
 
-"#ff5252","#ff9800","#ffeb3b",
+ "#ff5252",
 
-"#8bc34a","#00bfa5","#55b8ed",
+ "#ff9800",
 
-"#536dfe","#b388ff","#ff80ab",
+ "#ffeb3b",
 
-"#795548","#ffffff","#333333",
+ "#8bc34a",
 
-"#f48fb1","#40c4ff","#c6ff00"
+ "#00bfa5",
+
+ "#55b8ed",
+
+ "#536dfe",
+
+ "#b388ff",
+
+ "#ff80ab",
+
+ "#795548",
+
+ "#ffffff",
+
+ "#333333",
+
+ "#f48fb1",
+
+ "#40c4ff",
+
+ "#c6ff00",
+
+ "#e91e63",
+
+ "#9c27b0",
+
+ "#ffc0cb"
 
 ];
 
@@ -112,7 +188,7 @@ palette.forEach((c,i)=>{
 
  const b=document.createElement("button");
 
- b.className="color"+(i===5?" active":"");
+ b.className="color"+(i===8?" active":"");
 
  b.style.background=c;
 
@@ -140,71 +216,139 @@ img.onload=()=>{
 
  ctx.drawImage(img,0,0);
 
- original=ctx.getImageData(0,0,canvas.width,canvas.height);
+ original=ctx.getImageData(
+
+  0,0,canvas.width,canvas.height
+
+ );
+
+ painted=new ImageData(
+
+  new Uint8ClampedArray(original.data),
+
+  canvas.width,
+
+  canvas.height
+
+ );
+
+ prepareOutside();
+
+ ready=true;
 
 };
 
-function insideCharacter(x,y){
+img.onerror=()=>{
 
- // Yalnızca karakterin bulunduğu alanda boya.
+ document.querySelector("p").textContent=
 
- const points=[
+ "Görsel yüklenemedi. Dosya adını kontrol et.";
 
-  [590,540],[850,525],[1035,570],
+};
 
-  [1070,820],[1010,1050],[960,1200],
+// Resmin dışındaki beyaz alanları belirle.
 
-  [930,1325],[620,1325],[600,1100],
+function prepareOutside(){
 
-  [600,850]
+ const w=canvas.width;
 
- ];
-
- let inside=false;
-
- for(let i=0,j=points.length-1;i<points.length;j=i++){
-
-  const a=points[i],b=points[j];
-
-  if(((a[1]>y)!==(b[1]>y)) &&
-
-   x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])
-
-   inside=!inside;
-
- }
-
- return inside;
-
-}
-
-function fillArea(x,y){
-
- if(!original||busy)return;
-
- if(!insideCharacter(x,y))return;
-
- busy=true;
-
- const w=canvas.width,h=canvas.height;
+ const h=canvas.height;
 
  const data=original.data;
 
- const start=(y*w+x)*4;
+ const total=w*h;
 
- const sr=data[start];
+ outside=new Uint8Array(total);
 
- const sg=data[start+1];
+ const queue=new Int32Array(total);
 
- const sb=data[start+2];
+ let head=0,tail=0;
 
- // Siyah çizgileri boyama.
+ function add(p){
 
- if(sr<65&&sg<65&&sb<65){
+  if(outside[p])return;
 
-  busy=false;return;
+  const i=p*4;
+
+  const brightness=
+
+   (data[i]+data[i+1]+data[i+2])/3;
+
+  if(brightness<150)return;
+
+  outside[p]=1;
+
+  queue[tail++]=p;
 
  }
+
+ for(let x=0;x<w;x++){
+
+  add(x);
+
+  add((h-1)*w+x);
+
+ }
+
+ for(let y=0;y<h;y++){
+
+  add(y*w);
+
+  add(y*w+w-1);
+
+ }
+
+ while(head<tail){
+
+  const p=queue[head++];
+
+  const x=p%w;
+
+  const y=Math.floor(p/w);
+
+  if(x>0)add(p-1);
+
+  if(x<w-1)add(p+1);
+
+  if(y>0)add(p-w);
+
+  if(y<h-1)add(p+w);
+
+ }
+
+}
+
+// Kapalı çizgi alanlarını boya.
+
+function fillArea(x,y){
+
+ if(!ready)return;
+
+ const w=canvas.width;
+
+ const h=canvas.height;
+
+ if(x<0||y<0||x>=w||y>=h)return;
+
+ const start=y*w+x;
+
+ // Dış arka planı boyama.
+
+ if(outside[start])return;
+
+ const data=original.data;
+
+ const result=painted.data;
+
+ const total=w*h;
+
+ const visited=new Uint8Array(total);
+
+ const queue=new Int32Array(total);
+
+ let head=0;
+
+ let tail=0;
 
  const hex=selected.slice(1);
 
@@ -218,77 +362,91 @@ function fillArea(x,y){
 
  ];
 
- const output=new ImageData(
+ function add(p){
 
-  new Uint8ClampedArray(data),w,h
+  if(p<0||p>=total||visited[p]||outside[p])return;
 
- );
+  const i=p*4;
 
- const pixels=output.data;
+  const brightness=
 
- const visited=new Uint8Array(w*h);
+   (data[i]+data[i+1]+data[i+2])/3;
 
- const stack=[y*w+x];
+  // Siyah çizgileri sınır olarak koru.
 
- const tolerance=32;
-
- while(stack.length){
-
-  const p=stack.pop();
-
-  if(visited[p])continue;
+  if(brightness<150)return;
 
   visited[p]=1;
+
+  queue[tail++]=p;
+
+ }
+
+ add(start);
+
+ while(head<tail){
+
+  const p=queue[head++];
+
+  const i=p*4;
+
+  const brightness=
+
+   (data[i]+data[i+1]+data[i+2])/3;
+
+  // Kenarlardaki gri pikselleri de yumuşak boya.
+
+  const alpha=Math.max(
+
+   0,
+
+   Math.min(1,(brightness-40)/215)
+
+  );
+
+  result[i]=rgb[0]*alpha+data[i]*(1-alpha);
+
+  result[i+1]=rgb[1]*alpha+data[i+1]*(1-alpha);
+
+  result[i+2]=rgb[2]*alpha+data[i+2]*(1-alpha);
+
+  result[i+3]=255;
 
   const px=p%w;
 
   const py=Math.floor(p/w);
 
-  if(!insideCharacter(px,py))continue;
+  if(px>0)add(p-1);
 
-  const i=p*4;
+  if(px<w-1)add(p+1);
 
-  const r=data[i],g=data[i+1],b=data[i+2];
+  if(py>0)add(p-w);
 
-  if(r<65&&g<65&&b<65)continue;
-
-  if(Math.abs(r-sr)>tolerance||
-
-     Math.abs(g-sg)>tolerance||
-
-     Math.abs(b-sb)>tolerance)continue;
-
-  pixels[i]=rgb[0];
-
-  pixels[i+1]=rgb[1];
-
-  pixels[i+2]=rgb[2];
-
-  pixels[i+3]=255;
-
-  if(px>0)stack.push(p-1);
-
-  if(px<w-1)stack.push(p+1);
-
-  if(py>0)stack.push(p-w);
-
-  if(py<h-1)stack.push(p+w);
+  if(py<h-1)add(p+w);
 
  }
 
- ctx.putImageData(output,0,0);
-
- busy=false;
+ ctx.putImageData(painted,0,0);
 
 }
 
-canvas.addEventListener("click",e=>{
+canvas.addEventListener("pointerdown",e=>{
 
- const r=canvas.getBoundingClientRect();
+ e.preventDefault();
 
- const x=Math.floor((e.clientX-r.left)*canvas.width/r.width);
+ const rect=canvas.getBoundingClientRect();
 
- const y=Math.floor((e.clientY-r.top)*canvas.height/r.height);
+ const x=Math.floor(
+
+  (e.clientX-rect.left)*canvas.width/rect.width
+
+ );
+
+ const y=Math.floor(
+
+  (e.clientY-rect.top)*canvas.height/rect.height
+
+ );
 
  fillArea(x,y);
 
